@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kairos 2026 — Simulador de Captura Demurrage</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f4f0; color: #1a1a18; min-height: 100vh; padding: 2rem 1rem; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: #888780; margin-bottom: 1.5rem; }
+  .card { background: #fff; border: 0.5px solid rgba(0,0,0,0.12); border-radius: 12px; padding: 1.25rem; margin-bottom: 12px; }
+  .section-title { font-size: 11px; font-weight: 500; letter-spacing: .06em; color: #888780; text-transform: uppercase; margin-bottom: 10px; }
+  .row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .row > .card { flex: 1; min-width: 140px; margin-bottom: 0; }
+  .metric { font-size: 22px; font-weight: 500; margin: 2px 0; }
+  .lbl { font-size: 13px; color: #5f5e5a; margin-top: 2px; }
+  .neg { color: #a32d2d; }
+  .pos { color: #0f6e56; }
+  .neutral { color: #5f5e5a; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; margin-top: 6px; }
+  .badge-red { background: #fcebeb; color: #a32d2d; }
+  .badge-green { background: #eaf3de; color: #3b6d11; }
+  .badge-amber { background: #faeeda; color: #854f0b; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .slider-label { font-size: 13px; color: #5f5e5a; min-width: 160px; }
+  .slider-val { font-size: 13px; font-weight: 500; min-width: 52px; text-align: right; }
+  input[type=range] { flex: 1; accent-color: #534AB7; cursor: pointer; }
+  .highlight-box { border-left: 3px solid; border-radius: 0 8px 8px 0; padding: 10px 14px; margin-bottom: 12px; }
+  .highlight-red { border-color: #a32d2d; background: #fcebeb; }
+  .highlight-green { border-color: #0f6e56; background: #eaf3de; }
+  .highlight-amber { border-color: #854f0b; background: #faeeda; }
+  .ht-red { color: #791f1f; font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+  .ht-green { color: #27500a; font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+  .ht-amber { color: #633806; font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+  .hb-red { color: #791f1f; font-size: 13px; }
+  .hb-green { color: #27500a; font-size: 13px; }
+  .hb-amber { color: #633806; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 6px 8px; font-size: 11px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: .05em; border-bottom: 0.5px solid rgba(0,0,0,0.1); }
+  td { padding: 7px 8px; border-bottom: 0.5px solid rgba(0,0,0,0.07); }
+  tr:last-child td { border-bottom: none; }
+  .td-right { text-align: right; }
+  .bar-wrap { height: 8px; background: #f1efe8; border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+  .bar { height: 100%; border-radius: 4px; transition: width .25s, background .25s; }
+  .bar-row-label { display: flex; justify-content: space-between; font-size: 12px; color: #5f5e5a; }
+  .bar-section { margin-bottom: 10px; }
+  .total-bar-row { border-top: 0.5px solid rgba(0,0,0,0.1); padding-top: 8px; margin-top: 4px; }
+  .total-bar-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 500; color: #1a1a18; }
+  .nav { display: flex; gap: 6px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+  .nav button { font-size: 12px; padding: 5px 14px; cursor: pointer; border-radius: 20px; border: 0.5px solid #b4b2a9; background: transparent; color: #5f5e5a; transition: all .15s; }
+  .nav button.active { background: #1a1a18; color: #fff; border-color: transparent; }
+  .slide { display: none; }
+  .slide.active { display: block; }
+  .divider { border: none; border-top: 0.5px solid rgba(0,0,0,0.1); margin: 1rem 0; }
+  .note { font-size: 11px; color: #888780; margin-top: 8px; }
+  .container { max-width: 780px; margin: 0 auto; }
+  .tab-section { background: #fff; border: 0.5px solid rgba(0,0,0,0.12); border-radius: 12px; padding: 1.25rem; margin-bottom: 12px; }
+  @media (max-width: 500px) {
+    .slider-label { min-width: 120px; font-size: 12px; }
+    h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <p class="subtitle">Projeto Kairos · Análise 2026</p>
+  <h1>Simulador de Captura Demurrage</h1>
+  <p style="font-size:13px; color:#5f5e5a; margin: 6px 0 1.5rem;">Por que o ganho cai quando a tarifa sobe? Explore os cenários abaixo.</p>
+
+  <div class="nav" id="nav">
+    <button class="active" onclick="showSlide(0)">1. O paradoxo</button>
+    <button onclick="showSlide(1)">2. Simulador</button>
+    <button onclick="showSlide(2)">3. Ponto de equilíbrio</button>
+    <button onclick="showSlide(3)">4. Conclusão</button>
+  </div>
+
+  <!-- SLIDE 0: O paradoxo -->
+  <div class="slide active" id="s0">
+    <div class="row">
+      <div class="card">
+        <p class="section-title">Tarifa antiga (ref. 2025)</p>
+        <p class="metric">USD 45k</p>
+        <p class="lbl">por dia de demurrage</p>
+        <hr class="divider">
+        <p class="lbl">Captura estimada anual</p>
+        <p class="metric neg">– USD 567k</p>
+        <span class="badge badge-red">Perda</span>
+      </div>
+      <div class="card">
+        <p class="section-title">Tarifa nova (2026)</p>
+        <p class="metric">USD 100k</p>
+        <p class="lbl">por dia de demurrage</p>
+        <hr class="divider">
+        <p class="lbl">Captura estimada anual</p>
+        <p class="metric neg">– USD 1.260k</p>
+        <span class="badge badge-red">Perda 2,2× maior</span>
+      </div>
+    </div>
+    <div class="highlight-box highlight-amber">
+      <p class="ht-amber">A intuição diz: tarifa maior = economia maior. Mas o resultado piora.</p>
+      <p class="hb-amber">Por quê? Porque o KPI leading (dias/navio) está <strong>pior</strong> que o baseline — e a tarifa amplifica os dois lados da equação.</p>
+    </div>
+
+    <div class="card">
+      <p class="section-title">A fórmula de captura</p>
+      <div style="background:#f5f4f0; border-radius:8px; padding:12px 16px; font-size:14px; font-family:monospace; margin-bottom:12px;">
+        Captura = (Baseline − KPI Real) × Nº Navios × Tarifa
+      </div>
+      <table>
+        <thead><tr>
+          <th>Terminal</th><th class="td-right">Baseline 2024</th><th class="td-right">Meta 2026</th>
+          <th class="td-right">Delta</th><th class="td-right">Navios</th><th class="td-right">Captura/mês (USD 100k)</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>BA (Bahia)</td><td class="td-right">2,0 dias/nav</td><td class="td-right">3,4 dias/nav</td>
+            <td class="td-right neg">+1,4 ▲ piorou</td><td class="td-right">5,5</td><td class="td-right neg">– 770.000</td>
+          </tr>
+          <tr>
+            <td>RS (Rio Grande)</td><td class="td-right">6,5 dias/nav</td><td class="td-right">4,6 dias/nav</td>
+            <td class="td-right pos">–1,9 ▼ melhorou</td><td class="td-right">3,5</td><td class="td-right pos">+ 665.000</td>
+          </tr>
+          <tr style="background:#f5f4f0; font-weight:500;">
+            <td>BA + RS</td><td class="td-right">—</td><td class="td-right">—</td>
+            <td class="td-right">—</td><td class="td-right">9,0</td><td class="td-right neg">– 105.000</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">Anualizado: – USD 1.260.000 ≈ – BRL 7,3 MM (câmbio 5,8)</p>
+    </div>
+  </div>
+
+  <!-- SLIDE 1: Simulador -->
+  <div class="slide" id="s1">
+    <div class="card">
+      <p class="section-title">Parâmetros — ajuste para simular</p>
+      <div class="slider-row">
+        <span class="slider-label">KPI BA (dias/navio)</span>
+        <input type="range" min="0.5" max="5.0" step="0.1" value="3.4" id="kpi_ba" oninput="calc()">
+        <span class="slider-val" id="v_ba">3,4</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">KPI RS (dias/navio)</span>
+        <input type="range" min="0.5" max="10.0" step="0.1" value="4.6" id="kpi_rs" oninput="calc()">
+        <span class="slider-val" id="v_rs">4,6</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">Tarifa (USD k/dia)</span>
+        <input type="range" min="10" max="200" step="5" value="100" id="tarifa" oninput="calc()">
+        <span class="slider-val" id="v_tar">100k</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">Câmbio BRL/USD</span>
+        <input type="range" min="4.0" max="7.0" step="0.1" value="5.8" id="cambio" oninput="calc()">
+        <span class="slider-val" id="v_cam">5,8</span>
+      </div>
+      <p class="note">Fixos: Baseline BA = 2,0 · Baseline RS = 6,5 · Navios BA = 5,5 · Navios RS = 3,5</p>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <p class="section-title">Captura BA / mês</p>
+        <p class="metric" id="r_ba">–</p>
+        <p class="lbl">USD por mês</p>
+      </div>
+      <div class="card">
+        <p class="section-title">Captura RS / mês</p>
+        <p class="metric" id="r_rs">–</p>
+        <p class="lbl">USD por mês</p>
+      </div>
+      <div class="card">
+        <p class="section-title">Total anual</p>
+        <p class="metric" id="r_tot">–</p>
+        <p class="lbl" id="l_brl">BRL / ano</p>
+      </div>
+    </div>
+
+    <div id="status_box" class="highlight-box highlight-red">
+      <p id="status_title" class="ht-red">Situação: perda</p>
+      <p id="status_body" class="hb-red">—</p>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Decomposição mensal (USD)</p>
+      <div class="bar-section">
+        <div class="bar-row-label"><span>BA</span><span id="bar_ba_val" class="neg">—</span></div>
+        <div class="bar-wrap"><div class="bar" id="bar_ba" style="width:0%;background:#E24B4A"></div></div>
+      </div>
+      <div class="bar-section">
+        <div class="bar-row-label"><span>RS</span><span id="bar_rs_val" class="pos">—</span></div>
+        <div class="bar-wrap"><div class="bar" id="bar_rs" style="width:0%;background:#1D9E75"></div></div>
+      </div>
+      <div class="total-bar-row">
+        <div class="total-bar-label"><span>Total mensal</span><span id="bar_tot_val">—</span></div>
+        <div class="bar-wrap"><div class="bar" id="bar_tot" style="width:0%;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: Breakeven -->
+  <div class="slide" id="s2">
+    <div class="highlight-box highlight-red">
+      <p class="ht-red">O KPI da BA piorou — não melhorou — em relação ao baseline</p>
+      <p class="hb-red">O baseline de BA é 2,0 dias/navio (média 2024). A meta 2026 é 3,4 — 70% pior. Com tarifa mais alta, essa piora custa proporcionalmente mais.</p>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Ponto de equilíbrio — quanto a BA precisaria melhorar</p>
+      <table>
+        <thead><tr>
+          <th>Cenário (RS = 4,6 fixo, tarifa USD 100k)</th>
+          <th class="td-right">KPI BA necessário</th>
+          <th class="td-right">Vs. meta (3,4)</th>
+          <th class="td-right">Vs. baseline (2,0)</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>Zerar a perda (captura = 0)</td>
+            <td class="td-right pos">1,6 dias/navio</td>
+            <td class="td-right pos">–1,8 dias</td>
+            <td class="td-right neg">–0,4 dias</td>
+          </tr>
+          <tr>
+            <td>Gerar economia de USD 1M/ano</td>
+            <td class="td-right pos">1,4 dias/navio</td>
+            <td class="td-right pos">–2,0 dias</td>
+            <td class="td-right neg">–0,6 dias</td>
+          </tr>
+          <tr>
+            <td>Meta atual (3,4) — resultado</td>
+            <td class="td-right neg">3,4 dias/navio</td>
+            <td class="td-right neutral">= meta</td>
+            <td class="td-right neg">+1,4 dias pior</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="note">Para zerar a perda, a BA precisa chegar em 1,6 dias/navio — 21% melhor que o próprio baseline de 2024, que já era o melhor ano histórico.</p>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Comparativo de posição relativa ao baseline</p>
+      <table>
+        <thead><tr>
+          <th>Terminal</th><th class="td-right">Baseline 2024</th><th class="td-right">Meta 2026</th>
+          <th class="td-right">Situação</th><th class="td-right">Efeito</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>BA</td><td class="td-right">2,0 dias/nav</td><td class="td-right">3,4 dias/nav</td>
+            <td class="td-right"><span class="badge badge-red">Piorou 70%</span></td>
+            <td class="td-right neg">– USD 770k/mês</td>
+          </tr>
+          <tr>
+            <td>RS</td><td class="td-right">6,5 dias/nav</td><td class="td-right">4,6 dias/nav</td>
+            <td class="td-right"><span class="badge badge-green">Melhorou 29%</span></td>
+            <td class="td-right pos">+ USD 665k/mês</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: Conclusão -->
+  <div class="slide" id="s3">
+    <div class="card">
+      <p class="section-title">Resumo dos cenários</p>
+      <table>
+        <thead><tr>
+          <th>Cenário</th><th class="td-right">Tarifa USD</th>
+          <th class="td-right">Captura USD/ano</th><th class="td-right">Captura BRL/ano</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td>Meta 2026 × Tarifa antiga (USD 45k)</td>
+            <td class="td-right">45.000</td>
+            <td class="td-right neg">– 567.000</td>
+            <td class="td-right neg">– BRL 3,3 MM</td>
+          </tr>
+          <tr>
+            <td>Meta 2026 × Tarifa nova (USD 100k)</td>
+            <td class="td-right">100.000</td>
+            <td class="td-right neg">– 1.260.000</td>
+            <td class="td-right neg">– BRL 7,3 MM</td>
+          </tr>
+          <tr style="background:#f5f4f0; font-weight:500;">
+            <td>Diferença causada pela tarifa maior</td>
+            <td class="td-right">+55.000</td>
+            <td class="td-right neg">– 693.000 a mais</td>
+            <td class="td-right neg">– BRL 4,0 MM a mais</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="highlight-box highlight-red">
+      <p class="ht-red">Conclusão: a tarifa maior não cria o problema — ela revela e amplifica</p>
+      <p class="hb-red">A tarifa maior é uma lupa. O problema já existia no leading indicator: a meta da BA para 2026 (3,4) reconhece que o patamar de 2024 (2,0) não se sustentou. Esse reconhecimento, multiplicado por uma tarifa 2,2× maior, transforma uma perda pequena em uma perda grande.</p>
+    </div>
+
+    <div class="highlight-box highlight-green">
+      <p class="ht-green">Para o KPI leading ser neutro (captura zero), precisaria de:</p>
+      <p class="hb-green">BA ≤ 1,6 dias/navio (superar o melhor ano histórico em 21%) <strong>ou</strong> RS melhorar ainda mais para compensar a piora da BA.</p>
+    </div>
+
+    <div class="highlight-box highlight-amber">
+      <p class="ht-amber">Recomendação</p>
+      <p class="hb-amber">Separar a análise BA × RS ao comunicar resultados. O RS está entregando melhora real. O BA é onde está o problema — e com tarifa alta, cada dia de desvio custa USD 550k/ano (5,5 navios × USD 100k).</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE_BA = 2.0, BASE_RS = 6.5, NAV_BA = 5.5, NAV_RS = 3.5;
+
+function fmt(v) {
+  const abs = Math.abs(v);
+  let s;
+  if (abs >= 1000000) s = (Math.abs(v)/1000000).toFixed(2) + 'M';
+  else if (abs >= 1000) s = (Math.abs(v)/1000).toFixed(0) + 'k';
+  else s = Math.abs(v).toFixed(0);
+  return (v < 0 ? '– ' : '+ ') + 'USD ' + s;
+}
+
+function showSlide(n) {
+  document.querySelectorAll('.slide').forEach((s,i) => s.classList.toggle('active', i===n));
+  document.querySelectorAll('#nav button').forEach((b,i) => b.classList.toggle('active', i===n));
+}
+
+function calc() {
+  const kpi_ba = parseFloat(document.getElementById('kpi_ba').value);
+  const kpi_rs = parseFloat(document.getElementById('kpi_rs').value);
+  const tarifa = parseFloat(document.getElementById('tarifa').value) * 1000;
+  const cambio = parseFloat(document.getElementById('cambio').value);
+
+  document.getElementById('v_ba').textContent = kpi_ba.toFixed(1).replace('.',',');
+  document.getElementById('v_rs').textContent = kpi_rs.toFixed(1).replace('.',',');
+  document.getElementById('v_tar').textContent = (tarifa/1000).toFixed(0) + 'k';
+  document.getElementById('v_cam').textContent = cambio.toFixed(1).replace('.',',');
+
+  const cap_ba = (BASE_BA - kpi_ba) * NAV_BA * tarifa;
+  const cap_rs = (BASE_RS - kpi_rs) * NAV_RS * tarifa;
+  const cap_mes = cap_ba + cap_rs;
+  const cap_ano = cap_mes * 12;
+  const cap_brl = cap_ano * cambio;
+
+  const setMetric = (id, val) => {
+    const el = document.getElementById(id);
+    el.textContent = fmt(val);
+    el.className = 'metric ' + (val >= 0 ? 'pos' : 'neg');
+  };
+  setMetric('r_ba', cap_ba);
+  setMetric('r_rs', cap_rs);
+  setMetric('r_tot', cap_ano);
+
+  const brlAbs = Math.abs(cap_brl/1000000).toFixed(2);
+  document.getElementById('l_brl').textContent = (cap_brl < 0 ? '– ' : '+ ') + 'BRL ' + brlAbs + 'M / ano';
+
+  // Status
+  const sb = document.getElementById('status_box');
+  const st = document.getElementById('status_title');
+  const sy = document.getElementById('status_body');
+  const fmtAno = (v) => {
+    const abs = Math.abs(v);
+    return (v<0?'– ':'+ ') + 'USD ' + (abs>=1000000?(abs/1000000).toFixed(2)+'M':(abs/1000).toFixed(0)+'k');
+  };
+  if (cap_mes > 5000) {
+    sb.className = 'highlight-box highlight-green';
+    st.className = 'ht-green'; sy.className = 'hb-green';
+    st.textContent = 'Situação: economia positiva ✓';
+    sy.textContent = `Com esses KPIs, o projeto gera ${fmtAno(cap_ano)} por ano. A tarifa maior é aliada.`;
+  } else if (cap_mes > -5000) {
+    sb.className = 'highlight-box highlight-amber';
+    st.className = 'ht-amber'; sy.className = 'hb-amber';
+    st.textContent = 'Situação: próximo do equilíbrio';
+    sy.textContent = 'Captura quase nula. Pequenas variações operacionais definem o sinal.';
+  } else {
+    sb.className = 'highlight-box highlight-red';
+    st.className = 'ht-red'; sy.className = 'hb-red';
+    st.textContent = 'Situação: perda — KPI piorou vs. baseline';
+    sy.textContent = `O projeto gera ${fmtAno(cap_ano)} de impacto negativo por ano (${(cap_brl<0?'– ':'+ ')}BRL ${Math.abs(cap_brl/1000000).toFixed(2)}M).`;
+  }
+
+  // Bars
+  const maxAbs = Math.max(Math.abs(cap_ba), Math.abs(cap_rs), 1);
+  const pct = v => (Math.min(100, Math.abs(v)/maxAbs*100)).toFixed(1)+'%';
+
+  document.getElementById('bar_ba').style.width = pct(cap_ba);
+  document.getElementById('bar_ba').style.background = cap_ba >= 0 ? '#1D9E75' : '#E24B4A';
+  document.getElementById('bar_ba_val').textContent = fmt(cap_ba) + '/mês';
+  document.getElementById('bar_ba_val').className = cap_ba >= 0 ? 'pos' : 'neg';
+
+  document.getElementById('bar_rs').style.width = pct(cap_rs);
+  document.getElementById('bar_rs').style.background = cap_rs >= 0 ? '#1D9E75' : '#E24B4A';
+  document.getElementById('bar_rs_val').textContent = fmt(cap_rs) + '/mês';
+  document.getElementById('bar_rs_val').className = cap_rs >= 0 ? 'pos' : 'neg';
+
+  document.getElementById('bar_tot').style.width = pct(cap_mes);
+  document.getElementById('bar_tot').style.background = cap_mes >= 0 ? '#1D9E75' : '#E24B4A';
+  document.getElementById('bar_tot_val').textContent = fmt(cap_mes) + '/mês';
+  document.getElementById('bar_tot_val').className = cap_mes >= 0 ? 'pos' : 'neg';
+}
+
+calc();
+</script>
+</body>
+</html>
